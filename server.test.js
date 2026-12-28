@@ -2,14 +2,14 @@
 const { test, before, after } = require('node:test'), assert = require('node:assert'), net = require('net');
 const { abrir, PUBLICO } = require('./server.js');
 let sv, base; const abertos = [];
-before(async () => { sv = await abrir(0, 0); base = 'http://127.0.0.1:' + sv.h.address().port; PUBLICO.host = '127.0.0.1'; PUBLICO.porta = sv.j.address().port; });
-after(() => { abertos.forEach(s => s.destroy()); sv.h.close(); sv.h.closeAllConnections(); sv.j.close(); });
+before(async () => { sv = await abrir(0, 0); base = 'http://127.0.0.1:' + sv.js[0].address().port; PUBLICO.host = '127.0.0.1'; PUBLICO.porta = sv.js[0].address().port; });
+after(() => { abertos.forEach(s => s.destroy()); sv.h.closeAllConnections(); sv.js.forEach(j => j.close()); });
 
 const post = async (u, d, ip) => { const r = await fetch(base + u, { method: 'POST', body: new URLSearchParams(d), headers: ip ? { 'x-real-ip': ip } : {} }); return [r.status, await r.text()]; };
 const criar = async (nome, senha = '') => (await post('/criar', { nome, senha }))[1].split('\t')[0];
 const idDe = async nome => (await (await fetch(base + '/salas')).text()).split('\n').find(l => l.endsWith('\t' + nome)).split('\t')[0];
 function ligar(codigo, canal) {
-  const s = net.connect(sv.j.address().port, '127.0.0.1'); abertos.push(s); let b = Buffer.alloc(0), quer = null; s.fim = false;
+  const s = net.connect(sv.js[0].address().port, '127.0.0.1'); abertos.push(s); let b = Buffer.alloc(0), quer = null; s.fim = false;
   const ver = () => { if (quer && b.length >= quer.n) { const r = b.subarray(0, quer.n); b = b.subarray(quer.n); const q = quer; quer = null; clearTimeout(q.t); q.ok(r); } };
   s.on('data', d => { b = Buffer.concat([b, d]); ver(); }); s.on('error', () => {}); s.on('close', () => { s.fim = true; });
   s.ler = n => new Promise((ok, no) => { quer = { n, ok, t: setTimeout(() => no(Error('nao chegou ' + n + ', tem ' + b.length)), 2000) }; ver(); });
@@ -34,6 +34,10 @@ test('salas: criar, listar, senha, nome repetido', async () => {
   assert.deepEqual(await post('/ver', { codigo: c }), [200, 'Caça do Rathalos']);
   assert.equal((await post('/ver', { codigo: 'nada' }))[0], 404);
   let r; for (let i = 0; i < 21; i++) r = await post('/entrar', { id, senha: 'x' }, '9.9.9.9'); assert.equal(r[0], 429);
+});
+test('sem TCP Proxy nao cria sala', async () => {
+  const h = PUBLICO.host; PUBLICO.host = ''; const r = await post('/criar', { nome: 'Fantasma' }); PUBLICO.host = h;
+  assert.equal(r[0], 503); assert.doesNotMatch(await (await fetch(base + '/salas')).text(), /Fantasma/);
 });
 test('codigo falso nao entra', async () => { const s = ligar('0'.repeat(32), 'c'); await espera(200); assert.ok(s.fim); });
 test('lista de jogadores, isolada por sala', async () => {
@@ -63,4 +67,22 @@ test('repasse PTP: liga antes da escuta, aceita, dados nos dois sentidos, fecha'
   assert.deepEqual((await c.ler(10)).subarray(0, 6), mac(2));
   a.write(ptp('volta')); assert.equal((await c.ler(9)).toString('latin1', 4), 'volta'); c.write(ptp('ida')); assert.equal((await a.ler(7)).toString('latin1', 4), 'ida');
   c.destroy(); await espera(100); assert.ok(a.fim); assert.ok(!l.fim);
+});
+test('perfis: valor do meio, um voto por celular, entrada errada', async () => {
+  const m = { modelo: 'Xiaomi Redmi Note 9 mt6768', jogo: 'ULUS10391' }, q = n => String(n).repeat(16), ok = { ...m, modo: 'ultra,4,3,m1', cpu: 1, gpu: 6, vel: 99, quem: q(1) };
+  assert.deepEqual(await post('/perfil/ver', m), [200, '']);
+  assert.deepEqual(await post('/perfil', ok), [200, 'ok']);
+  assert.deepEqual(await post('/perfil/ver', m), [200, 'ultra,4,3,m1\t1\t6\t99\t1\n']);
+  await post('/perfil', { ...ok, gpu: 8 }); await post('/perfil', { ...ok, gpu: 9, vel: 97, quem: q(2) }); await post('/perfil', { ...ok, gpu: 0, vel: 40, quem: q(3) });
+  assert.deepEqual(await post('/perfil/ver', m), [200, 'ultra,4,3,m1\t1\t8\t97\t3\n']); // o mentiroso nao manda
+  await post('/perfil', { ...ok, modo: 'nitido,auto,0,m1', gpu: 2 }); assert.equal((await post('/perfil/ver', m))[1].split('\n').length, 3);
+  assert.deepEqual(await post('/perfil/ver', { ...m, modelo: 'Outro celular' }), [200, '']);
+  for (const x of [{ gpu: 15 }, { gpu: -1 }, { vel: 101 }, { cpu: '' }, { jogo: '../etc' }, { modo: 'meu,4,3' }, { modelo: 'a\tb' }, { quem: 'eu' }]) assert.equal((await post('/perfil', { ...ok, ...x }))[0], 400, JSON.stringify(x));
+  let r; for (let i = 0; i < 61; i++) r = await post('/perfil', ok, '8.8.8.8'); assert.equal(r[0], 429);
+});
+test('perfis: gravam, voltam do disco, e arquivo estragado nao derruba', () => {
+  const fs = require('fs'), d = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'perfis-')), arq = d + '/sub/p.json', { criar: novo } = require('./perfis.js');
+  const f = new URLSearchParams({ modelo: 'M 1', jogo: 'ULUS10391', modo: 'leve,1,0', cpu: 0, gpu: 3, vel: 100, quem: 'a'.repeat(16) });
+  const p = novo(arq); p.guardar(f); p.gravar(); assert.equal(novo(arq).ver(f)[1], 'leve,1,0\t0\t3\t100\t1\n');
+  fs.writeFileSync(arq, '{'); assert.equal(novo(arq).ver(f)[1], ''); assert.ok(fs.existsSync(arq + '.ruim')); fs.rmSync(d, { recursive: true });
 });

@@ -3,6 +3,8 @@
 //   c: lista de jogadores do PSP (porta 27312 do motor)    r: repasse dos dados (porta 27313, protocolo aemu_postoffice)
 'use strict';
 const http = require('http'), net = require('net'), crypto = require('crypto');
+// Num volume do Railway os perfis sobrevivem a uma reinicializacao; sem volume, ficam so na memoria.
+const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH, perfis = require('./perfis.js').criar(process.env.PERFIS || (volume ? volume + '/perfis.json' : null));
 
 const MAX_SALAS = 200, MAX_JOGADORES = 16, MAX_CONEXOES = 80, VAZIA = 30 * 60e3, CODIGOS = 200;
 const FILA = 1 << 20; // quem nao le o que recebe nao pode encher a memoria
@@ -25,6 +27,7 @@ const faxina = setInterval(() => {
   const t = Date.now();
   for (const s of [...salas.values()]) { if (s.jogadores.size) s.visto = t; else if (t - s.visto > VAZIA) fecharSala(s); }
   for (const [ip, x] of tentativas) if (t > x.ate) tentativas.delete(ip);
+  perfis.gravar();
 }, 60e3);
 faxina.unref();
 
@@ -58,6 +61,7 @@ function pedido(req, res) {
       responder(200, [c, PUBLICO.host, PUBLICO.porta, s.nome].join('\t'));
     };
     if (req.url === '/criar') {
+      if (!PUBLICO.host || !PUBLICO.porta) return responder(503, 'Falta ligar o TCP Proxy no servidor');
       const nome = limpo(f.get('nome'), 24);
       if (!nome) return responder(400, 'Falta o nome da sala');
       if ([...salas.values()].some(s => s.nome.toLowerCase() === nome.toLowerCase())) return responder(409, 'Ja existe uma sala com esse nome');
@@ -77,6 +81,8 @@ function pedido(req, res) {
       return entrou(s);
     }
     if (req.url === '/ver') { const c = codigos.get(String(f.get('codigo'))); return c ? responder(200, c.sala.nome) : responder(404, 'Essa sala fechou'); }
+    if (req.url === '/perfil') return demais('p' + ip, 60) ? responder(429, 'Espere 10 minutos') : responder(...perfis.guardar(f));
+    if (req.url === '/perfil/ver') return demais('v' + ip, 200) ? responder(429, 'Espere 10 minutos') : responder(...perfis.ver(f));
     responder(404, 'Nada aqui');
   });
 }
@@ -206,12 +212,23 @@ function repasse(s, sala) {
   };
 }
 
-function abrir(portaHttp, portaJogo) {
-  const h = http.createServer(pedido), j = net.createServer(conexao);
+// O site e o jogo atendem em todas as portas: o comeco da conexao diz qual e. Assim nao da para trocar as portas no Railway.
+function abrir(...portas) {
+  const h = http.createServer(pedido);
   h.requestTimeout = 15e3;
-  return new Promise((ok, erro) => { h.on('error', erro); j.on('error', erro); h.listen(portaHttp, () => j.listen(portaJogo, () => ok({ h, j }))); });
+  const chegou = s => {
+    const erro = () => s.destroy();
+    s.on('error', erro); s.setTimeout(10e3, erro);
+    s.once('data', d => {
+      s.pause(); s.setTimeout(0); s.removeListener('timeout', erro); s.unshift(d);
+      if (d[0] === 83) conexao(s); else h.emit('connection', s); // 83: o S de SB1
+      process.nextTick(() => s.resume());
+    });
+  };
+  return Promise.all([...new Set(portas.map(Number))].map(p => new Promise((ok, erro) => { const j = net.createServer(chegou); j.on('error', erro); j.listen(p, () => ok(j)); }))).then(js => ({ h, js }));
 }
 module.exports = { abrir, PUBLICO };
-if (require.main === module) abrir(process.env.PORT || 8080, process.env.PORTA_JOGO || 27000).then(({ h, j }) => {
-  console.log('salas na porta', h.address().port, '| jogo na porta', j.address().port, '| TCP Proxy', PUBLICO.host ? PUBLICO.host + ':' + PUBLICO.porta : 'NAO LIGADO');
+if (require.main === module) abrir(process.env.PORT || 8080, 8080, 27000).then(({ js }) => {
+  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { perfis.gravar(); process.exit(0); }); // cada deploy manda um SIGTERM
+  console.log('no ar nas portas', js.map(j => j.address().port).join(', '), '| TCP Proxy', PUBLICO.host ? PUBLICO.host + ':' + PUBLICO.porta : 'NAO LIGADO');
 });
