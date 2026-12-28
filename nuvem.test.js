@@ -56,5 +56,5 @@ test('nuvem: o administrador envia e todos recebem, sem poder mexer', async t =>
   await p('/jogo/livre.iso', A, { method: 'DELETE' }); assert.equal((await p('/lista?minha=1', A))[1], '5\tmeu.iso\n');
   assert.equal(erros, 0); assert.equal((await p('/lista', 'codigo-inventado-qualquer'))[0], 401); assert.equal(erros, 1);
   await p('/jogo/livre.iso', ADM, { method: 'DELETE' }); assert.equal((await p('/lista'))[1], '');
-  assert.throws(() => criar(dir, '', () => false, 'curto')); assert.throws(() => criar(dir, A, () => false, A));
+  assert.throws(() => criar(dir, '', () => false, 'curto')); assert.equal(criar(dir, A, () => false, A).quem({ headers: { authorization: 'Bearer ' + A } }).adm, true);
 });

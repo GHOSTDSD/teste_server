@@ -41,7 +41,7 @@ O administrador envia o jogo uma vez, e ele aparece no app de todas as pessoas, 
 
 ## Painel do administrador (v22 do app)
 
-Em `/painel`, com um código de `ADMIN_CODIGOS`:
+Em `/painel`, com um código de `ADMIN_CODIGOS`: (um código de `NUVEM_CODIGOS` abre só a estante particular da pessoa)
 
 - **Início:** horas jogadas, partidas, jogos mais jogados, salas abertas e espaço livre.
 - **Jogos:** enviar e apagar os jogos de todos.

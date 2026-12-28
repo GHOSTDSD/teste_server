@@ -16,7 +16,7 @@ exports.criar = (pasta, codigos, demais, admins) => {
     }
   };
   cada('NUVEM_CODIGOS', codigos, r => estantes.set(r, path.join(String(pasta), r.slice(0, 32))));
-  cada('ADMIN_CODIGOS', admins, r => { if (estantes.has(r)) throw new Error('O mesmo codigo esta em ADMIN_CODIGOS e NUVEM_CODIGOS'); estantes.set(r, todos); });
+  cada('ADMIN_CODIGOS', admins, r => { if (estantes.get(r) !== todos && estantes.has(r)) console.log('um codigo esta em ADMIN_CODIGOS e em NUVEM_CODIGOS: vale como administrador'); estantes.set(r, todos); });
   const corpo = req => new Promise((ok, erro) => {
     const l = []; let n = 0;
     req.on('data', d => { n += d.length; if (n > PEDACO) { req.destroy(); erro(new Error('pedaco grande')); } else l.push(d); });
