@@ -42,12 +42,15 @@ function demais(chave, max) {
 const limpo = (s, n) => String(s || '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim().slice(0, n);
 const PUBLICO = { host: process.env.RAILWAY_TCP_PROXY_DOMAIN || process.env.TCP_HOST, porta: process.env.RAILWAY_TCP_PROXY_PORT || process.env.TCP_PORTA };
 
+const nuvem = require('./nuvem.js').criar(process.env.NUVEM_PASTA || (volume ? volume + '/nuvem' : null), process.env.NUVEM_CODIGOS, demais);
+
 function pedido(req, res) {
   const responder = (n, t) => { res.writeHead(n, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(t); };
   const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
   if (req.method === 'GET' && req.url === '/') return responder(200, 'ShellBit salas: ' + salas.size);
   if (req.method === 'GET' && req.url === '/salas')
     return responder(200, [...salas.values()].map(s => [s.id, s.jogadores.size, s.senha ? 1 : 0, s.nome].join('\t') + '\n').join(''));
+  if (/^\/nuvem(?:[/?]|$)/.test(req.url)) return nuvem(req, res, ip, responder);
   if (req.method !== 'POST') return responder(404, 'Nada aqui');
   const partes = []; let tam = 0;
   req.on('data', d => { tam += d.length; if (tam > 2048) req.destroy(); else partes.push(d); });
