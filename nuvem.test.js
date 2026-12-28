@@ -34,3 +34,27 @@ test('nuvem: codigo curto nao liga, sem codigo fica desligada', async () => {
   assert.throws(() => criar('x', 'curto', () => false));
   let r; await criar(null, '', () => false)({ url: '/nuvem/lista', method: 'GET', headers: {} }, {}, 'ip', s => { r = s; }); assert.equal(r, 503);
 });
+test('nuvem: o administrador envia e todos recebem, sem poder mexer', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuvem-')), ADM = 'codigo-do-administrador'; let erros = 0;
+  const n = criar(dir, A, () => { erros++; return false; }, ADM);
+  const h = http.createServer((q, r) => n(q, r, 'ip', (s, x) => { r.writeHead(s); r.end(x); }));
+  await new Promise(k => h.listen(0, '127.0.0.1', k));
+  t.after(() => { h.closeAllConnections(); h.close(); fs.rmSync(dir, { recursive: true }); });
+  const p = async (u, c, o = {}) => { const r = await fetch('http://127.0.0.1:' + h.address().port + '/nuvem' + u, { ...o, headers: { ...o.headers, ...(c && { Authorization: 'Bearer ' + c }) } }); return [r.status, await r.text()]; };
+  const por = (nome, texto, c) => p(`/jogo/${nome}?pos=0&total=${texto.length}`, c, { method: 'PUT', body: texto });
+  assert.deepEqual(await p('/lista'), [200, '']); // ainda vazia
+  assert.deepEqual([await p('/quem'), await p('/quem', A), await p('/quem', ADM)].map(x => x[1]), ['todos', 'particular', 'adm']);
+  assert.equal((await por('livre.iso', 'todos', ADM))[0], 200);
+  for (const c of [undefined, A, ADM]) { assert.equal((await p('/lista', c))[1], '5\tlivre.iso\n'); assert.deepEqual(await p('/jogo/livre.iso', c, { headers: { Range: 'bytes=1-2' } }), [206, 'od']); }
+  // quem nao e administrador nao envia, nao troca e nao apaga
+  assert.equal((await por('x.iso', 'x'))[0], 403); assert.equal((await p('/jogo/livre.iso', undefined, { method: 'DELETE' }))[0], 403);
+  await p('/jogo/livre.iso', A, { method: 'DELETE' }); assert.equal((await p('/jogo/livre.iso'))[1], 'todos');
+  // a estante particular continua particular, e ganha quando o nome e o mesmo
+  await por('meu.iso', 'so eu', A); await por('livre.iso', 'o meu', A);
+  assert.equal((await p('/lista'))[1], '5\tlivre.iso\n'); assert.equal((await p('/jogo/meu.iso'))[0], 404); assert.equal((await p('/jogo/meu.iso', ADM))[0], 404);
+  assert.equal((await p('/lista', A))[1], '5\tlivre.iso\n5\tmeu.iso\n'); assert.equal((await p('/jogo/livre.iso', A))[1], 'o meu'); assert.equal((await p('/jogo/livre.iso'))[1], 'todos');
+  await p('/jogo/livre.iso', A, { method: 'DELETE' }); assert.equal((await p('/lista?minha=1', A))[1], '5\tmeu.iso\n');
+  assert.equal(erros, 0); assert.equal((await p('/lista', 'codigo-inventado-qualquer'))[0], 401); assert.equal(erros, 1);
+  await p('/jogo/livre.iso', ADM, { method: 'DELETE' }); assert.equal((await p('/lista'))[1], '');
+  assert.throws(() => criar(dir, '', () => false, 'curto')); assert.throws(() => criar(dir, A, () => false, A));
+});

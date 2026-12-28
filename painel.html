@@ -1,0 +1,112 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#000000"><title>Zeraí</title>
+<style nonce="VEZ_DA_PAGINA">
+:root{--verde:#7be06a;--sombra:#3fa545;--fundo:#000;--placa:#0c110d;--linha:#223025;--texto:#f2f5fa;--fraco:#9fb0a2;--erro:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.45 system-ui,sans-serif}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}h1{font-size:28px;line-height:1.15;letter-spacing:-.02em}h2{font-size:18px}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--texto);outline-offset:2px}
+.logo{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;letter-spacing:-.02em}.logo svg{width:36px;height:36px}
+.b{background:var(--verde);color:#000;border:0;border-radius:12px;padding:12px 20px;min-height:48px;font-weight:700;cursor:pointer;box-shadow:0 4px 0 var(--sombra)}
+.b:active{transform:translateY(4px);box-shadow:none}.b:disabled{opacity:.45;cursor:default}
+.b.s{background:var(--linha);color:var(--texto);box-shadow:none;padding:8px 14px;min-height:44px;font-weight:600}.b.p{background:var(--erro);box-shadow:0 4px 0 #a84a42}
+label{display:block;font-weight:600}label small,.nota{color:var(--fraco);font-weight:400;font-size:14px}
+input[type=text],input[type=password],textarea{width:100%;margin-top:6px;padding:12px;background:var(--placa);border:2px solid var(--linha);border-radius:10px}
+textarea{min-height:120px;resize:vertical}input:focus,textarea:focus{border-color:var(--verde);outline:0}
+input[type=file]{width:100%;margin-top:6px;color:var(--fraco)}input[type=file]::file-selector-button{font:inherit;font-weight:600;background:var(--linha);color:var(--texto);border:0;border-radius:10px;padding:11px 14px;margin-right:12px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--verde);vertical-align:-5px;margin:0 10px 0 0}
+progress{width:100%;height:10px;accent-color:var(--verde)}
+.fora{position:absolute;width:0;height:0}
+#entrada{max-width:380px;margin:12vh auto;padding:0 20px;display:grid;gap:22px}
+#casa{display:grid;min-height:100dvh;align-content:start}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--linha)}
+nav{position:fixed;inset:auto 0 0 0;z-index:2;display:flex;background:var(--placa);border-top:1px solid var(--linha);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:15px 4px;min-height:54px;color:var(--fraco);font-weight:600;font-size:15px;cursor:pointer;border-top:3px solid transparent}
+nav button[aria-current=page]{color:var(--verde);border-color:var(--verde)}
+main{padding:22px 18px 110px;max-width:900px;width:100%}
+section{display:grid;gap:26px}section>div,form{display:grid;gap:14px}form{gap:18px}
+.heroi strong{display:block;font-size:clamp(52px,16vw,84px);line-height:1;letter-spacing:-.04em;color:var(--verde)}
+.fatos{display:flex;flex-wrap:wrap;gap:14px 34px}.fatos b{display:block;font-size:22px}.fatos span{color:var(--fraco);font-size:14px}
+#barras{display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:1px solid var(--linha);position:relative}
+#barras button{flex:1;height:100%;padding:0;background:none;border:0;display:flex;align-items:flex-end;justify-content:center}
+#barras i{display:block;width:min(24px,100%);background:var(--verde);border-radius:4px 4px 0 0}#barras button:hover i,#barras button:focus i{background:var(--texto)}
+#dica{min-height:24px;color:var(--fraco)}.eixo{display:flex;justify-content:space-between;color:var(--fraco);font-size:13px}
+.rank li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:9px 0}.rank i{grid-column:1/-1;height:8px;background:var(--verde);border-radius:0 4px 4px 0;min-width:3px}.rank span{overflow-wrap:anywhere}.rank em{font-style:normal;color:var(--fraco)}
+.lista li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--linha)}.lista li>div{min-width:0;overflow-wrap:anywhere}.lista img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;flex:none}
+#previa{max-width:320px;width:100%;border-radius:10px}
+.estado{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600}.estado::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--verde)}.estado.off{color:var(--erro)}.estado.off::before{background:var(--erro)}
+#m{position:fixed;left:18px;right:18px;bottom:92px;z-index:3;background:var(--texto);color:#000;border-radius:12px;padding:12px 16px;font-weight:600;max-width:560px;overflow-wrap:anywhere}#m:empty{display:none}#entrada~#m{bottom:20px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--linha);font-weight:400}th{color:var(--fraco);font-size:14px}td:last-child,th:last-child{text-align:right}summary{cursor:pointer;color:var(--fraco);padding:8px 0}
+@media(min-width:900px){#casa{grid-template-columns:210px 1fr;grid-template-rows:auto 1fr;align-content:stretch}header{grid-column:1/-1}nav{position:static;flex-direction:column;border:0;border-right:1px solid var(--linha);padding:14px 0;background:none}nav button{flex:none;text-align:left;padding:13px 20px;border-top:0;border-left:4px solid transparent}main{padding:32px 40px 60px}#m{left:250px;bottom:24px}}
+@media(prefers-reduced-motion:no-preference){.b{transition:transform .08s,box-shadow .08s}}
+</style></head><body>
+<svg class="fora" aria-hidden="true"><symbol id="z" viewBox="180 190 664 650"><path fill="#3fa545" d="M262 258H762Q806 258 806 302V404Q806 430 788 448L566 652H709A89 89 0 0 1 709 830H262Q218 830 218 786V684Q218 658 236 640L458 436H315A89 89 0 0 1 315 258Z"/><path fill="#7be06a" d="M262 226H762Q806 226 806 270V372Q806 398 788 416L566 620H709A89 89 0 0 1 709 798H262Q218 798 218 754V652Q218 626 236 608L458 404H315A89 89 0 0 1 315 226Z"/><path d="M303 261h38v35h35v38h-35v35h-38v-35h-35v-38h35z"/><circle cx="733" cy="680" r="28"/><circle cx="667" cy="740" r="28"/></symbol></svg>
+<form id="entrada"><div class="logo"><svg><use href="#z"/></svg>Zeraí</div><div><h1>Entrar no painel</h1><p class="nota">Só o administrador envia jogos para todos. Para jogar, abra o app: eles aparecem sozinhos.</p></div>
+<label>Código<input id="c" type="password" autocomplete="off"></label><button class="b">Entrar</button></form>
+<div id="casa" hidden><header><div class="logo"><svg><use href="#z"/></svg>Zeraí</div><div><span id="est" class="estado" hidden></span> <button class="b s" id="sair">Sair</button></div></header>
+<nav id="nav" aria-label="Painel"><button data-v="inicio">Início</button><button data-v="jogos">Jogos</button><button data-v="nov">Atualizar</button><button data-v="app">App</button></nav><main>
+<section id="v-inicio" hidden><h1>Horas jogadas</h1><div class="heroi"><strong id="total"></strong><p class="nota">somando todas as pessoas</p></div><div class="fatos" id="fatos"></div>
+<div><h2>Últimos 14 dias</h2><div id="barras"></div><div class="eixo"><span id="e0"></span><span>hoje</span></div><p id="dica" aria-live="polite"></p></div>
+<div><h2>Jogos mais jogados</h2><ul class="rank" id="rank"></ul><details><summary>Ver tudo em tabela</summary><table><thead><tr><th>Jogo</th><th>Partidas</th><th>Tempo</th></tr></thead><tbody id="tab"></tbody></table></details></div></section>
+<section id="v-jogos" hidden><h1 id="tj">Jogos de todos</h1><form id="fj"><p id="sj" class="nota"></p><label>Arquivos <small>.iso, .cso ou .pbp</small><input id="f" type="file" accept=".iso,.cso,.pbp" multiple></label>
+<label id="lz"><input id="o" type="checkbox">Estes jogos são livres, ou tenho autorização para distribuir</label><div><button class="b" id="e">Enviar jogo</button></div><progress id="p" max="1" value="0" aria-label="Envio" hidden></progress></form><div><h2>Na nuvem</h2><ul class="lista" id="l"></ul></div></section>
+<section id="v-nov" hidden><h1>Enviar atualização</h1><form id="fn"><p class="nota">Aparece no app de todos na próxima vez que ele abrir.</p><label>Título<input id="nt" type="text" maxlength="60" placeholder="Zeraí 3.7: jogos mais rápidos"></label>
+<label>O que mudou <small>até 400 letras</small><textarea id="nx" maxlength="400"></textarea></label><label>Imagem <small>opcional, deitada fica melhor</small><input id="ni" type="file" accept="image/*"></label><img id="previa" alt="Prévia da imagem" hidden>
+<label>App novo <small>opcional, o .apk assinado com a mesma chave de sempre</small><input id="na" type="file" accept=".apk"></label><p class="nota" id="va"></p><div><button class="b" id="en">Publicar</button></div><progress id="pn" max="1" value="0" aria-label="Envio" hidden></progress></form><div><h2>Publicadas</h2><ul class="lista" id="ln"></ul></div></section>
+<section id="v-app" hidden><h1>Ligar ou desativar o app</h1><form id="fa"><p id="ea"></p><label>Recado para as pessoas<input id="r" type="text" maxlength="160" placeholder="Voltamos às 20h"></label><div><button class="b" id="ba"></button></div><p class="nota">Desativado, o app mostra o recado e não abre jogos. Quem já está jogando não é interrompido, e sem internet o app continua abrindo.</p></form>
+<div><h2>O que foi feito aqui</h2><table><thead><tr><th>Quando</th><th>O quê</th><th>Código</th></tr></thead><tbody id="reg"></tbody></table></div></section>
+</main></div><p id="m" role="status"></p>
+<script nonce="VEZ_DA_PAGINA">
+const $=i=>document.getElementById(i),PEDACO=2097152;let cod='',adm=false,d=null,some,ocupado=false;
+const guarda={ler(){try{return sessionStorage.getItem('z')||''}catch(e){return''}},por(x){try{x?sessionStorage.setItem('z',x):sessionStorage.removeItem('z')}catch(e){}}};
+const diz=(t,fica)=>{clearTimeout(some);$('m').textContent=t;if(t&&!fica)some=setTimeout(()=>diz(''),6000)};
+const no=(t,x,...f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;e.append(...f);return e};
+const pedir=(u,o={})=>fetch(u,{...o,headers:{Authorization:'Bearer '+cod}});
+const json=async(u,o)=>{const r=await pedir(u,o);if(!r.ok)throw new Error(await r.text());return r.json()};
+const tenta=f=>async e=>{e&&e.preventDefault&&e.preventDefault();try{await f(e)}catch(x){diz(x instanceof TypeError?'Sem internet':x.message)}};
+const tempo=m=>m<60?m+' min':m<6000?Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''):Math.round(m/60).toLocaleString('pt-BR')+' h';
+const tam=n=>n>=1e9?(n/1e9).toLocaleString('pt-BR',{maximumFractionDigits:1})+' GB':Math.max(1,Math.round(n/1e6))+' MB';
+const dia=s=>s.slice(8)+'/'+s.slice(5,7),quando=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+
+async function entrar(){cod=$('c').value.trim();if(!cod)return diz('Digite o código');if(!/^[!-~]+$/.test(cod))return diz('Código errado');
+const r=await pedir('/nuvem/quem'),t=await r.text();if(!r.ok){guarda.por('');return diz(r.status==401?'Código errado':t)}adm=t=='adm';guarda.por(cod);$('c').value='';diz('');$('entrada').hidden=true;$('casa').hidden=false;$('nav').hidden=!adm;$('lz').hidden=!adm;
+$('tj').textContent=adm?'Jogos de todos':'Minha estante';$('sj').textContent=adm?'O que você enviar aqui aparece no app de todas as pessoas. Apagar também tira de todas.':'Só quem tem este código vê esta estante.';
+await ir(adm?'inicio':'jogos')}
+async function ir(v){for(const x of ['inicio','jogos','nov','app'])$('v-'+x).hidden=x!=v;for(const b of $('nav').children)b.dataset.v==v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');scrollTo(0,0);if(v=='jogos')await ver();if(adm)await carregar()}
+
+async function carregar(){d=await json('/painel/dados');const est=$('est');est.hidden=false;est.className='estado'+(d.ativo?'':' off');est.textContent=d.ativo?'App ligado':'App desativado';
+$('total').textContent=d.minutos<60?d.minutos+' min':Math.round(d.minutos/60).toLocaleString('pt-BR')+' h';
+$('fatos').replaceChildren(...[[tempo(d.dias[13][1]),'hoje'],[d.partidas.toLocaleString('pt-BR'),'partidas'],[d.salas.jogadores,(d.salas.jogadores==1?'jogador':'jogadores')+' em '+d.salas.abertas+(d.salas.abertas==1?' sala':' salas')],[d.nuvem.quantos,'jogos na nuvem'],[tam(d.nuvem.livre),'livres no servidor']].map(([b,s])=>no('div',null,no('b',b),no('span',s))));
+const alto=Math.max(1,...d.dias.map(x=>x[1]));$('e0').textContent=dia(d.dias[0][0]);$('dica').textContent=d.minutos?'Toque numa barra para ver o dia':'As horas aparecem quando alguém jogar com a versão nova do app';
+$('barras').replaceChildren(...d.dias.map(([q,n])=>{const i=no('i'),b=no('button',null,i),t=dia(q)+': '+tempo(n);i.style.height=n?Math.max(2,n/alto*100)+'%':'0';b.type='button';b.setAttribute('aria-label',t);b.onmouseenter=b.onfocus=b.onclick=()=>$('dica').textContent=t;return b}));
+const top=d.jogos.slice(0,8);$('rank').replaceChildren(...top.map(([id,n,m])=>{const i=no('i');i.style.width=m/top[0][2]*100+'%';return no('li',null,no('span',n),no('em',tempo(m)),i)}));if(!top.length)$('rank').append(no('li','Ninguém jogou ainda'));
+$('tab').replaceChildren(...d.jogos.map(([id,n,m,v])=>no('tr',null,no('td',n),no('td',v),no('td',tempo(m)))));
+$('va').textContent=d.apk?'No ar: versão '+d.apk.nome+' (código '+d.apk.codigo+', '+tam(d.apk.tam)+'). A próxima precisa de um código maior.':'Nenhum app publicado ainda.';
+$('ln').replaceChildren(...d.novidades.map(n=>{const c=no('div',null,no('b',n.titulo),no('p',quando(n.quando)+(n.codigo?' · com app novo':'')));c.lastChild.className='nota';const li=no('li',null,c,apagar('/painel/novidade/'+n.id,n.titulo,n.codigo&&d.apk&&d.apk.codigo==n.codigo?'. O app novo também deixa de ser oferecido':'',carregar));
+if(n.img){const i=no('img');i.src='/app/img/'+n.id;i.alt='';i.loading='lazy';li.prepend(i)}return li}));if(!d.novidades.length)$('ln').append(no('li','Nada publicado ainda'));
+$('ea').textContent=d.ativo?'O app está ligado para todas as pessoas.':'O app está desativado.';$('ba').textContent=d.ativo?'Desativar o app':'Ligar o app';$('ba').className='b'+(d.ativo?' p':'');if(document.activeElement!=$('r'))$('r').value=d.recado;
+$('reg').replaceChildren(...d.registro.map(([t,q,o])=>no('tr',null,no('td',quando(t)),no('td',o),no('td',q))))}
+function apagar(u,nome,mais,depois){const b=no('button','Apagar');b.className='b s';b.type='button';b.onclick=tenta(async()=>{if(!confirm('Apagar '+nome+(adm?' para todas as pessoas':' da sua estante')+(mais||'')+'?'))return;const r=await pedir(u,{method:'DELETE'});if(!r.ok)throw new Error(await r.text());diz('Apagado');await depois()});return b}
+async function ver(){const r=await pedir('/nuvem/lista?minha=1'),t=await r.text();if(!r.ok)return diz(t);const l=t.split('\n').filter(Boolean).map(x=>{const [n,...q]=x.split('\t');return[+n,q.join('')]});
+$('l').replaceChildren(...l.map(([n,nome])=>{const c=no('div',null,no('b',nome),no('p',tam(n)));c.lastChild.className='nota';return no('li',null,c,apagar('/nuvem/jogo/'+encodeURIComponent(nome),nome,'',ver))}));if(!l.length)$('l').append(no('li','Nenhum jogo ainda'))}
+
+async function mandar(u,f,barra,nome){let pos=0,falhas=0;barra.hidden=false;while(pos<f.size){let r;try{r=await pedir(u+'?pos='+pos+'&total='+f.size,{method:'PUT',body:f.slice(pos,pos+PEDACO)})}catch(e){}
+if(r&&(r.ok||r.status==409)){pos=Number(await r.text());falhas=0;barra.value=pos/f.size;diz(nome+': '+Math.floor(pos/f.size*100)+'%',true);continue}
+if(r&&r.status!=423&&r.status<500||r&&r.status==507)throw new Error(nome+': '+await r.text());if(++falhas>8)throw new Error('A internet caiu. Toque de novo para continuar de onde parou');await new Promise(k=>setTimeout(k,falhas*1000))}}
+async function trabalho(b,f){if(ocupado)return;ocupado=b.disabled=true;try{await f()}finally{ocupado=b.disabled=false;$('p').hidden=$('pn').hidden=true}}
+async function enviarJogos(){const fs=[...$('f').files];if(!fs.length)return diz('Escolha o arquivo');if(adm&&!$('o').checked)return diz('Marque que os jogos podem ser distribuídos');
+await trabalho($('e'),async()=>{for(const f of fs)await mandar('/nuvem/jogo/'+encodeURIComponent(f.name),f,$('p'),f.name);$('f').value='';await ver();diz(adm?'Pronto: aparece no app de todos':'Pronto: o jogo aparece no app')})}
+
+let img='';async function escolherImagem(){img='';$('previa').hidden=true;const f=$('ni').files[0];if(!f)return;let b;try{b=await createImageBitmap(f)}catch(e){$('ni').value='';throw new Error('Não deu para abrir esta imagem')}
+const k=Math.min(1,1280/b.width,1280/b.height),c=no('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);
+const u=c.toDataURL('image/jpeg',.82);img=u.slice(u.indexOf(',')+1);$('previa').src=u;$('previa').hidden=false} // refeita aqui: fica leve e perde o lugar onde a foto foi tirada
+async function publicar(){const titulo=$('nt').value.trim(),a=$('na').files[0];if(!titulo)return diz('Falta o título');await trabalho($('en'),async()=>{let v=null;
+if(a){await mandar('/painel/apk',a,$('pn'),a.name);diz('Conferindo o app',true);v=await json('/painel/apk')}
+if(!confirm('Publicar "'+titulo+'"'+(v?' com a versão '+v.nome+' do app':'')+' para todas as pessoas?')){diz('');return}
+await json('/painel/novidade',{method:'POST',body:JSON.stringify({titulo,texto:$('nx').value,img,apk:!!a})});$('fn').reset();img='';$('previa').hidden=true;await carregar();diz('Pronto: aparece no app de todos')})}
+async function trocarApp(){const liga=!d.ativo;if(!liga&&!confirm('Desativar o app para todas as pessoas?'))return;await json('/painel/app',{method:'POST',body:JSON.stringify({ativo:liga,recado:$('r').value})});await carregar();diz(liga?'O app está ligado':'O app está desativado')}
+
+$('entrada').onsubmit=tenta(entrar);$('fj').onsubmit=tenta(enviarJogos);$('ni').onchange=tenta(escolherImagem);$('fn').onsubmit=tenta(publicar);$('fa').onsubmit=tenta(trocarApp);
+for(const b of $('nav').children)b.onclick=tenta(()=>ir(b.dataset.v));$('sair').onclick=()=>{guarda.por('');location.reload()};onbeforeunload=e=>{if(ocupado)e.preventDefault()};
+if(guarda.ler()){$('c').value=guarda.ler();tenta(entrar)()}
+</script></body></html>

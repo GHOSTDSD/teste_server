@@ -1,21 +1,28 @@
-// Estantes particulares: cada codigo de NUVEM_CODIGOS ve so os jogos que ele mesmo enviou. O app le o jogo aos pedacos (Range).
+// A estante de todos: so quem tem um codigo de ADMIN_CODIGOS envia e apaga, e o app de qualquer pessoa ve, sem codigo.
+// Estantes particulares (opcional): cada codigo de NUVEM_CODIGOS ve a de todos e mais os jogos que ele mesmo enviou.
+// O app le o jogo aos pedacos (Range).
 'use strict';
 const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto'), { pipeline } = require('stream');
 const PEDACO = 2 << 20, MAIOR = 4 * 2 ** 30, SOBRA = 64 << 20;
 const NOME = /^(?!\.)[^\\/:*?"<>|\p{C}]{1,120}\.(iso|cso|pbp)$/iu;
 
-exports.criar = (pasta, codigos, demais) => {
-  const estantes = new Map(), ocupados = new Set();
+exports.criar = (pasta, codigos, demais, admins) => {
+  const estantes = new Map(), ocupados = new Set(), todos = path.join(String(pasta), 'todos');
   const resumo = c => crypto.createHash('sha256').update(c).digest('hex');
-  for (const c of String(codigos || '').split(',').map(x => x.trim()).filter(Boolean)) {
-    if (c.length < 16) throw new Error('NUVEM_CODIGOS: cada codigo precisa de 16 letras ou mais');
-    estantes.set(resumo(c), path.join(String(pasta), resumo(c).slice(0, 32)));
-  }
+  const cada = (nome, lista, usar) => {
+    for (const c of String(lista || '').split(',').map(x => x.trim()).filter(Boolean)) {
+      if (c.length < 16) throw new Error(nome + ': cada codigo precisa de 16 letras ou mais');
+      usar(resumo(c));
+    }
+  };
+  cada('NUVEM_CODIGOS', codigos, r => estantes.set(r, path.join(String(pasta), r.slice(0, 32))));
+  cada('ADMIN_CODIGOS', admins, r => { if (estantes.has(r)) throw new Error('O mesmo codigo esta em ADMIN_CODIGOS e NUVEM_CODIGOS'); estantes.set(r, todos); });
   const corpo = req => new Promise((ok, erro) => {
     const l = []; let n = 0;
     req.on('data', d => { n += d.length; if (n > PEDACO) { req.destroy(); erro(new Error('pedaco grande')); } else l.push(d); });
     req.on('end', () => ok(Buffer.concat(l))); req.on('error', erro); req.on('close', () => erro(new Error('caiu')));
   });
+  const nomes = async d => (await fsp.readdir(d).catch(() => [])).filter(x => NOME.test(x));
   const tamanho = f => fsp.stat(f).then(s => s.size, () => -1);
 
   async function enviar(req, responder, dir, nome, q) {
@@ -36,31 +43,45 @@ exports.criar = (pasta, codigos, demais) => {
       responder(200, String(pos + b.length));
     } finally { ocupados.delete(parte); }
   }
-  async function ler(req, res, responder, arq) {
+  async function ler(req, res, responder, arq, mais) {
     const n = await tamanho(arq);
     if (n < 0) return responder(404, 'Este jogo saiu da nuvem');
     const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''), de = m ? Number(m[1]) : 0, ate = m && m[2] ? Math.min(Number(m[2]), n - 1) : n - 1;
     if (de > ate) { res.writeHead(416, { 'Content-Range': 'bytes */' + n }); return res.end(); }
-    res.writeHead(m ? 206 : 200, { 'Content-Type': 'application/octet-stream', 'Content-Length': ate - de + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', ...(m && { 'Content-Range': `bytes ${de}-${ate}/${n}` }) });
+    res.writeHead(m ? 206 : 200, { 'Content-Type': 'application/octet-stream', 'Content-Length': ate - de + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', ...mais, ...(m && { 'Content-Range': `bytes ${de}-${ate}/${n}` }) });
     pipeline(fs.createReadStream(arq, { start: de, end: ate }), res, () => {});
   }
 
-  return async (req, res, ip, responder) => {
+  const donoDe = req => { const v = req.headers.authorization; return v === undefined ? null : resumo(String(v).replace(/^Bearer /, '')); };
+  const pedido = async (req, res, ip, responder) => {
     try {
       const u = new URL(req.url, 'http://x');
-      if (req.method === 'GET' && u.pathname === '/nuvem') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer' }); return res.end(PAGINA); }
+      if (req.method === 'GET' && u.pathname === '/nuvem') {
+        const vez = crypto.randomBytes(16).toString('base64'); // so o codigo desta pagina roda: nada colado num nome de jogo vira programa
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY',
+          'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${vez}'; style-src 'nonce-${vez}'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
+        return res.end(PAGINA.replaceAll('VEZ_DA_PAGINA', vez));
+      }
       if (!estantes.size || !pasta) return responder(503, 'A nuvem nao esta ligada no servidor');
-      const dir = estantes.get(resumo(String(req.headers.authorization || '').replace(/^Bearer /, '')));
-      if (!dir) return demais('n' + ip, 20) ? responder(429, 'Muitas tentativas, espere 10 minutos') : responder(401, 'Codigo da nuvem errado');
+      // Sem codigo nenhum e o app de qualquer pessoa: so le a estante de todos. Codigo errado continua sendo recusado.
+      const dono = donoDe(req), minha = dono === null ? null : estantes.get(dono);
+      if (minha === undefined) return demais('n' + ip, 20) ? responder(429, 'Muitas tentativas, espere 10 minutos') : responder(401, 'Codigo da nuvem errado');
+      if (req.method === 'GET' && u.pathname === '/nuvem/quem') return responder(200, minha === null ? 'todos' : minha === todos ? 'adm' : 'particular');
+      const vistas = minha && minha !== todos ? [minha, todos] : [todos]; // com o mesmo nome nas duas, vale a particular
       if (req.method === 'GET' && u.pathname === '/nuvem/lista') {
-        const l = (await fsp.readdir(dir).catch(() => [])).filter(x => NOME.test(x)).sort();
-        return responder(200, (await Promise.all(l.map(async x => await tamanho(path.join(dir, x)) + '\t' + x + '\n'))).join(''));
+        const onde = new Map(), so = u.searchParams.has('minha') && minha ? [minha] : vistas; // a pagina so mostra o que da para apagar
+        for (const d of so) for (const x of await nomes(d)) if (!onde.has(x)) onde.set(x, path.join(d, x));
+        return responder(200, (await Promise.all([...onde.keys()].sort().map(async x => await tamanho(onde.get(x)) + '\t' + x + '\n'))).filter(x => x[0] !== '-').join(''));
       }
       const nome = u.pathname.startsWith('/nuvem/jogo/') ? decodeURIComponent(u.pathname.slice(12)) : '';
       if (!NOME.test(nome)) return responder(404, 'Use um arquivo .iso, .cso ou .pbp');
-      if (req.method === 'GET') return await ler(req, res, responder, path.join(dir, nome));
-      if (req.method === 'PUT') return await enviar(req, responder, dir, nome, u.searchParams);
-      if (req.method === 'DELETE') { await fsp.rm(path.join(dir, nome), { force: true }); return responder(200, 'Apagado'); }
+      if (req.method === 'GET') {
+        let arq; for (const d of vistas) { arq = path.join(d, nome); if (await tamanho(arq) >= 0) break; }
+        return await ler(req, res, responder, arq);
+      }
+      if (!minha) return responder(403, 'So o administrador envia e apaga');
+      if (req.method === 'PUT') return await enviar(req, responder, minha, nome, u.searchParams);
+      if (req.method === 'DELETE') { await fsp.rm(path.join(minha, nome), { force: true }); return responder(200, 'Apagado'); }
       responder(405, 'Nada aqui');
     } catch (e) {
       if (e instanceof URIError) return responder(400, 'Nome errado');
@@ -68,23 +89,11 @@ exports.criar = (pasta, codigos, demais) => {
       if (res.headersSent || res.destroyed) res.destroy(); else responder(500, 'Erro no servidor');
     }
   };
+  // O painel usa as mesmas pecas: o envio que continua de onde parou, a leitura aos pedacos e os codigos.
+  return Object.assign(pedido, { enviar, ler, corpo, nomes, tamanho, todos, quem: req => { const r = donoDe(req); return r && estantes.has(r) ? { id: r, adm: estantes.get(r) === todos } : null; },
+    /** Envios abandonados ha mais de 3 dias so ocupam espaco. */
+    faxina: async () => { for (const d of new Set([...estantes.values(), path.join(String(pasta), '..', 'app')])) for (const x of await fsp.readdir(d).catch(() => [])) if (x.startsWith('.') && x.endsWith('.parte')) { const f = path.join(d, x), s = await fsp.stat(f).catch(() => null); if (s && Date.now() - s.mtimeMs > 3 * 86400e3) await fsp.rm(f, { force: true }); } } });
 };
 
-const PAGINA = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Meus jogos na nuvem</title>
-<style>body{font:18px system-ui;max-width:560px;margin:40px auto;padding:0 16px;background:#141a30;color:#fff}input,button{font:inherit;padding:10px;margin:6px 0}#c{width:100%;box-sizing:border-box}progress{width:100%}li{margin:8px 0}li button{margin-left:10px;padding:4px 10px}</style>
-<h1>Meus jogos na nuvem</h1><p>Envie as cópias dos jogos que são seus. Só quem tem o seu código vê esta estante.</p>
-<label>Código<input id="c" type="password" autocomplete="off"></label><button id="v">Ver estante</button>
-<p><label>Jogo (.iso, .cso ou .pbp)<br><input id="f" type="file" accept=".iso,.cso,.pbp"></label> <button id="e">Enviar</button></p>
-<progress id="p" max="1" value="0" aria-label="Envio"></progress><p id="m" role="status"></p><ul id="l"></ul>
-<script>
-const $=i=>document.getElementById(i),diz=t=>$('m').textContent=t;
-const pedir=(u,o={})=>fetch('/nuvem/'+u,{...o,headers:{Authorization:'Bearer '+$('c').value.trim()}});
-async function ver(){const r=await pedir('lista'),t=await r.text();if(!r.ok)return diz(t);$('l').replaceChildren();
-for(const x of t.split('\\n').filter(Boolean)){const [n,...q]=x.split('\\t'),nome=q.join(''),li=document.createElement('li'),b=document.createElement('button');li.textContent=nome+' ('+Math.round(n/1048576)+' MB)';b.textContent='Apagar';b.onclick=async()=>{if(confirm('Apagar '+nome+' da nuvem?')){diz(await(await pedir('jogo/'+encodeURIComponent(nome),{method:'DELETE'})).text());ver()}};li.append(b);$('l').append(li)}}
-async function enviar(){const f=$('f').files[0];if(!f)return diz('Escolha o arquivo');let pos=0,falhas=0;$('e').disabled=true;
-try{while(pos<f.size){let r;try{r=await pedir('jogo/'+encodeURIComponent(f.name)+'?pos='+pos+'&total='+f.size,{method:'PUT',body:f.slice(pos,pos+${PEDACO})})}catch(e){}
-if(r&&(r.ok||r.status==409)){pos=Number(await r.text());falhas=0;$('p').value=pos/f.size;diz(Math.floor(pos/f.size*100)+'%');continue}
-if(r&&r.status!=423&&r.status<500||r&&r.status==507)return diz(await r.text());if(++falhas>8)return diz('A internet caiu. Toque em Enviar para continuar de onde parou');await new Promise(k=>setTimeout(k,falhas*1000))}
-diz('Pronto: o jogo aparece no app');ver()}finally{$('e').disabled=false}}
-$('v').onclick=()=>ver().catch(()=>diz('Sem internet'));$('e').onclick=enviar;
-</script></html>`;
+
+const PAGINA = fs.readFileSync(path.join(__dirname, 'painel.html'), 'utf8');

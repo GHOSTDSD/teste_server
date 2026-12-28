@@ -1,4 +1,4 @@
-// Salas do ShellBit. A lista e a senha vao por HTTPS; o jogo vai por uma porta TCP so. Cada conexao do jogo comeca com
+// Salas do Zeraí. A lista e a senha vao por HTTPS; o jogo vai por uma porta TCP so. Cada conexao do jogo comeca com
 // "SB1 <codigo> c|r\n": o codigo so sai para quem acertou a senha, e prende a conexao na sala dele.
 //   c: lista de jogadores do PSP (porta 27312 do motor)    r: repasse dos dados (porta 27313, protocolo aemu_postoffice)
 'use strict';
@@ -27,7 +27,7 @@ const faxina = setInterval(() => {
   const t = Date.now();
   for (const s of [...salas.values()]) { if (s.jogadores.size) s.visto = t; else if (t - s.visto > VAZIA) fecharSala(s); }
   for (const [ip, x] of tentativas) if (t > x.ate) tentativas.delete(ip);
-  perfis.gravar();
+  perfis.gravar(); painel.gravar();
 }, 60e3);
 faxina.unref();
 
@@ -42,14 +42,21 @@ function demais(chave, max) {
 const limpo = (s, n) => String(s || '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim().slice(0, n);
 const PUBLICO = { host: process.env.RAILWAY_TCP_PROXY_DOMAIN || process.env.TCP_HOST, porta: process.env.RAILWAY_TCP_PROXY_PORT || process.env.TCP_PORTA };
 
-const nuvem = require('./nuvem.js').criar(process.env.NUVEM_PASTA || (volume ? volume + '/nuvem' : null), process.env.NUVEM_CODIGOS, demais);
+const pastaNuvem = process.env.NUVEM_PASTA || (volume ? volume + '/nuvem' : null);
+const nuvem = require('./nuvem.js').criar(pastaNuvem, process.env.NUVEM_CODIGOS, demais, process.env.ADMIN_CODIGOS);
+const painel = require('./painel.js').criar(process.env.PAINEL_PASTA || volume || (pastaNuvem ? require('path').dirname(pastaNuvem) : null), nuvem, demais,
+  () => ({ abertas: salas.size, jogadores: [...salas.values()].reduce((n, s) => n + s.jogadores.size, 0) }));
+if (pastaNuvem) { nuvem.faxina().catch(() => {}); setInterval(() => nuvem.faxina().catch(() => {}), 6 * 3600e3).unref(); }
 
 function pedido(req, res) {
   const responder = (n, t) => { res.writeHead(n, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(t); };
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
   const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
-  if (req.method === 'GET' && req.url === '/') return responder(200, 'ShellBit salas: ' + salas.size);
+  if (req.method === 'GET' && req.url === '/') return responder(200, 'Zeraí salas: ' + salas.size);
   if (req.method === 'GET' && req.url === '/salas')
     return responder(200, [...salas.values()].map(s => [s.id, s.jogadores.size, s.senha ? 1 : 0, s.nome].join('\t') + '\n').join(''));
+  if (req.method === 'GET' && /^\/painel\/?$/.test(req.url)) { res.writeHead(302, { Location: '/nuvem' }); return res.end(); }
+  if (/^\/(?:painel|app)\//.test(req.url)) return painel.pedido(req, res, ip, responder);
   if (/^\/nuvem(?:[/?]|$)/.test(req.url)) return nuvem(req, res, ip, responder);
   if (req.method !== 'POST') return responder(404, 'Nada aqui');
   const partes = []; let tam = 0;
@@ -86,6 +93,7 @@ function pedido(req, res) {
     if (req.url === '/ver') { const c = codigos.get(String(f.get('codigo'))); return c ? responder(200, c.sala.nome) : responder(404, 'Essa sala fechou'); }
     if (req.url === '/perfil') return demais('p' + ip, 60) ? responder(429, 'Espere 10 minutos') : responder(...perfis.guardar(f));
     if (req.url === '/perfil/ver') return demais('v' + ip, 200) ? responder(429, 'Espere 10 minutos') : responder(...perfis.ver(f));
+    if (req.url === '/horas') return demais('h' + ip, 60) ? responder(429, 'Espere 10 minutos') : responder(...painel.horas(f));
     responder(404, 'Nada aqui');
   });
 }
@@ -218,7 +226,7 @@ function repasse(s, sala) {
 // O site e o jogo atendem em todas as portas: o comeco da conexao diz qual e. Assim nao da para trocar as portas no Railway.
 function abrir(...portas) {
   const h = http.createServer(pedido);
-  h.requestTimeout = 15e3;
+  h.requestTimeout = 60e3; // um pedaco de 2 MB por uma internet lenta de celular
   const chegou = s => {
     const erro = () => s.destroy();
     s.on('error', erro); s.setTimeout(10e3, erro);
@@ -232,6 +240,6 @@ function abrir(...portas) {
 }
 module.exports = { abrir, PUBLICO };
 if (require.main === module) abrir(process.env.PORT || 8080, 8080, 27000).then(({ js }) => {
-  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { perfis.gravar(); process.exit(0); }); // cada deploy manda um SIGTERM
+  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { perfis.gravar(); painel.gravar(); process.exit(0); }); // cada deploy manda um SIGTERM
   console.log('no ar nas portas', js.map(j => j.address().port).join(', '), '| TCP Proxy', PUBLICO.host ? PUBLICO.host + ':' + PUBLICO.porta : 'NAO LIGADO');
 });

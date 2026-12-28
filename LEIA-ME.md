@@ -1,4 +1,4 @@
-# Servidor das salas do ShellBit
+# Servidor das salas do Zeraí
 
 Lista de salas com nome e senha, e o repasse dos dados do jogo. Node 20 ou mais novo, sem dependências.
 
@@ -21,18 +21,38 @@ Lista de salas com nome e senha, e o repasse dos dados do jogo. Node 20 ou mais 
 O app manda o modelo do celular, o jogo, o modo de imagem, os cortes do ajuste automático e a velocidade média. Só manda de quem aceitou. Os outros celulares do mesmo modelo recebem o valor do meio.
 Não vai nome, conta nem número do aparelho: vai um número sorteado pelo app, só para cada celular contar uma vez. O endereço de internet serve para limitar pedidos e não é gravado.
 
-## Jogos na nuvem (v16 do app)
+## Jogos na nuvem (v17 do app)
 
-Cada pessoa tem uma estante particular, aberta por um código. O app lê o jogo do servidor aos pedaços enquanto a pessoa joga: não precisa copiar a ISO para o celular.
+O administrador envia o jogo uma vez, e ele aparece no app de todas as pessoas, sem código. O app lê o jogo aos pedaços enquanto a pessoa joga: não precisa copiar a ISO para o celular. Precisa de Android 8 ou mais novo.
 
 1. O **Volume** do passo 6 é obrigatório, com espaço para os jogos.
-2. Em **Variables**, crie `NUVEM_CODIGOS` com um código por pessoa, separados por vírgula, de 16 letras ou mais. Para sortear um: `node -e "console.log(crypto.randomBytes(12).toString('hex'))"`
-3. No computador, abra `https://SEU-ENDERECO/nuvem`, digite o código e envie a ISO. Se a internet cair, enviar de novo continua de onde parou.
-4. No app: **+ > Jogar pela nuvem** e o mesmo código. Precisa de Android 8 ou mais novo.
+2. Em **Variables**, crie `ADMIN_CODIGOS` com um código por administrador, separados por vírgula, de 16 letras ou mais. Para sortear um: `node -e "console.log(crypto.randomBytes(12).toString('hex'))"`
+3. No computador ou no celular, abra `https://SEU-ENDERECO/painel`, digite o código e envie os jogos na aba **Jogos**. Se a internet cair, enviar de novo continua de onde parou.
+4. Os jogos aparecem quando a pessoa abre o app, ou em **+ > Procurar de novo**. O que o administrador apaga some para todos.
 
-- Cada código vê só os próprios jogos. Envie só cópias de jogos que são seus, ou jogos livres: não dê o mesmo código a várias pessoas para distribuir jogo comercial.
+- Só o administrador envia e apaga. Para tirar um administrador, tire o código dele de `ADMIN_CODIGOS`.
+- A estante de todos é aberta: quem souber o endereço do servidor consegue baixar. Ponha nela só jogos livres (homebrew) ou que você tem autorização para distribuir. Ter comprado o jogo não dá esse direito.
+- Para trocar um jogo por outra versão, apague o antigo e envie o novo com outro nome de arquivo: o app reconhece o jogo pelo nome e pelo tamanho.
+- Os jogos que cada pessoa escolhe no celular ficam só no celular dela.
 - O que já foi lido fica no cache do app, e o Android apaga quando falta espaço. Sem internet, o jogo congela até 30 segundos esperando.
-- O Railway cobra o espaço do volume e os dados que saem.
+- O Railway cobra o espaço do volume e os dados que saem: cada pessoa jogando conta.
+
+**Estante particular (opcional).** Funciona como na v16: `NUVEM_CODIGOS` tem um código por pessoa, e ela vê os jogos de todos e mais os que ela mesma enviou pela página. No app: **+ > Estante particular**. Sem essa variável, só o administrador envia.
+
+## Painel do administrador (v22 do app)
+
+Em `/painel`, com um código de `ADMIN_CODIGOS`:
+
+- **Início:** horas jogadas, partidas, jogos mais jogados, salas abertas e espaço livre.
+- **Jogos:** enviar e apagar os jogos de todos.
+- **Atualizar:** publicar uma novidade, com imagem e, se quiser, o app novo (`.apk`). Ela aparece no app de todos na próxima vez que ele abrir. O servidor confere se o APK é deste app e se o código da versão é maior que o do publicado. Apagar a novidade também tira o APK do ar.
+- **App:** desativar e ligar o app, com um recado. Só vale para a v22 em diante. A lista mostra o que cada administrador fez, pelos 4 primeiros números do resumo do código dele.
+
+Para o Android aceitar a atualização, o APK novo precisa ser assinado com **a mesma chave** do anterior. Guarde uma cópia da chave: sem ela, ninguém consegue atualizar.
+
+As horas chegam só com o jogo e os minutos, sem nome, conta nem número do aparelho. Cada pessoa pode desligar em **Configurações > Geral**. Como qualquer um pode mandar um pedido ao servidor, o número é uma estimativa.
+
+Quem tem um código de administrador pode oferecer um app para todas as pessoas: dê um código diferente para cada um, e troque o de quem sair.
 
 ## Bom saber
 
