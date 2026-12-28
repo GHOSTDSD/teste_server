@@ -1,0 +1,9 @@
+{
+  "name": "shellbit-salas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Salas com nome e senha para jogar PSP em rede no ShellBit",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}
