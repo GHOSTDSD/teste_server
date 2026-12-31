@@ -1,8 +1,8 @@
 // Salas do Zeraí. A lista e a senha vao por HTTPS; o jogo vai por uma porta TCP so. Cada conexao do jogo comeca com
-// "SB1 <codigo> c|r\n": o codigo so sai para quem acertou a senha, e prende a conexao na sala dele.
-//   c: lista de jogadores do PSP (porta 27312 do motor)    r: repasse dos dados (porta 27313, protocolo aemu_postoffice)
+// "SB1 <codigo> c|r|v\n": o codigo so sai para quem acertou a senha, e prende a conexao na sala dele.
+//   c: lista de jogadores do PSP (porta 27312 do motor)    v: voz (voz.js)    r: repasse dos dados (porta 27313, protocolo aemu_postoffice)
 'use strict';
-const http = require('http'), net = require('net'), crypto = require('crypto');
+const http = require('http'), net = require('net'), crypto = require('crypto'), { olhar } = require('./filtro.js');
 // Num volume do Railway os perfis sobrevivem a uma reinicializacao; sem volume, ficam so na memoria.
 const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH, perfis = require('./perfis.js').criar(process.env.PERFIS || (volume ? volume + '/perfis.json' : null));
 
@@ -13,10 +13,10 @@ const salas = new Map(), codigos = new Map(), tentativas = new Map();
 const novoId = n => crypto.randomBytes(n).toString('hex');
 const resumo = s => crypto.createHash('sha256').update(s).digest();
 
-function codigoNovo(sala) {
+function codigoNovo(sala, ip) {
   if (sala.codigos.size >= CODIGOS) { const velho = [...sala.codigos].find(c => !codigos.get(c).conexoes.size); if (!velho) return null; sala.codigos.delete(velho); codigos.delete(velho); }
   const c = novoId(16);
-  sala.codigos.add(c); codigos.set(c, { sala, conexoes: new Set() });
+  sala.codigos.add(c); codigos.set(c, { sala, conexoes: new Set(), autor: novoId(4), ip });
   return c;
 }
 function fecharSala(s) {
@@ -37,6 +37,8 @@ function demais(chave, max) {
   if (!x || t > x.ate) tentativas.set(chave, x = { n: 0, ate: t + 10 * 60e3 });
   return ++x.n > max;
 }
+
+const chat = require('./chat.js').criar(codigos, demais), voz = require('./voz.js').criar(chat.calado);
 
 // ------------------------------------------------------------ lista de salas (HTTPS)
 const limpo = (s, n) => String(s || '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim().slice(0, n);
@@ -65,7 +67,7 @@ function pedido(req, res) {
   req.on('end', () => {
     const f = new URLSearchParams(Buffer.concat(partes).toString('utf8')), senha = String(f.get('senha') || '').slice(0, 64);
     const entrou = s => {
-      const c = codigoNovo(s);
+      const c = codigoNovo(s, ip);
       if (!c) return responder(503, 'Sala cheia');
       if (!PUBLICO.host || !PUBLICO.porta) return responder(503, 'Falta ligar o TCP Proxy no servidor');
       responder(200, [c, PUBLICO.host, PUBLICO.porta, s.nome].join('\t'));
@@ -74,6 +76,7 @@ function pedido(req, res) {
       if (!PUBLICO.host || !PUBLICO.porta) return responder(503, 'Falta ligar o TCP Proxy no servidor');
       const nome = limpo(f.get('nome'), 24);
       if (!nome) return responder(400, 'Falta o nome da sala');
+      const visto = olhar(nome); if (!visto.ok || visto.texto !== nome) return responder(400, 'Escolha outro nome para a sala'); // todos leem na lista
       if ([...salas.values()].some(s => s.nome.toLowerCase() === nome.toLowerCase())) return responder(409, 'Ja existe uma sala com esse nome');
       if (salas.size >= MAX_SALAS) return responder(503, 'Servidor cheio');
       if (demais('c' + ip, 10)) return responder(429, 'Muitas salas criadas, espere 10 minutos');
@@ -91,6 +94,7 @@ function pedido(req, res) {
       return entrou(s);
     }
     if (req.url === '/ver') { const c = codigos.get(String(f.get('codigo'))); return c ? responder(200, c.sala.nome) : responder(404, 'Essa sala fechou'); }
+    if (req.url.startsWith('/chat/')) return responder(...chat(req.url, f, ip));
     if (req.url === '/perfil') return demais('p' + ip, 60) ? responder(429, 'Espere 10 minutos') : responder(...perfis.guardar(f));
     if (req.url === '/perfil/ver') return demais('v' + ip, 200) ? responder(429, 'Espere 10 minutos') : responder(...perfis.ver(f));
     if (req.url === '/horas') return demais('h' + ip, 60) ? responder(429, 'Espere 10 minutos') : responder(...painel.horas(f));
@@ -112,11 +116,11 @@ function conexao(s) {
     if (!tratar) {
       const i = buf.indexOf(10);
       if (i < 0) { if (buf.length > 64) s.destroy(); return; }
-      const m = /^SB1 ([0-9a-f]{32}) ([cr])$/.exec(buf.toString('latin1', 0, i)), c = m && codigos.get(m[1]);
+      const m = /^SB1 ([0-9a-f]{32}) ([crv])$/.exec(buf.toString('latin1', 0, i)), c = m && codigos.get(m[1]);
       if (!c || c.conexoes.size >= MAX_CONEXOES) return s.destroy();
       c.conexoes.add(s); s.on('close', () => c.conexoes.delete(s));
       buf = buf.subarray(i + 1);
-      tratar = m[2] === 'c' ? jogador(s, c.sala) : repasse(s, c.sala);
+      tratar = m[2] === 'c' ? jogador(s, c.sala) : m[2] === 'v' ? voz(s, c, m[1]) : repasse(s, c.sala);
     }
     while (buf.length && !s.destroyed) { const n = tratar(buf); if (!n) break; buf = buf.subarray(n); }
     if (buf.length > FILA) s.destroy();
@@ -165,6 +169,7 @@ function jogador(s, sala) {
       mandar(s, Buffer.from([FIM]));
     } else if (op === CONVERSA && eu.grupo) {
       const t = Buffer.from(b.subarray(0, n)); t[n - 1] = 0;
+      if (!olhar(t.toString('utf8', 1).split('\0')[0]).ok) return n; // o chat do proprio motor passa pelo mesmo filtro
       for (const x of eu.grupo.membros) if (x !== eu) mandar(x.s, Buffer.concat([t, eu.nome]));
     }
     return n;

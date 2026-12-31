@@ -54,6 +54,22 @@ As horas chegam só com o jogo e os minutos, sem nome, conta nem número do apar
 
 Quem tem um código de administrador pode oferecer um app para todas as pessoas: dê um código diferente para cada um, e troque o de quem sair.
 
+## Chat das salas (v55 do app)
+
+Quem está na mesma sala conversa pelo botão de chat. Só lê e escreve quem tem o código da sala, e as mensagens somem com ela: não vão para o disco.
+
+- **Filtro (`filtro.js`):** barra conteúdo +18, ofensas a grupos, links, telefones, redes sociais e pedidos de dados pessoais. Palavrão comum vira `***`. O nome da sala e o apelido passam pelo mesmo filtro.
+- **Castigo:** três mensagens barradas em 10 minutos deixam a pessoa 5 minutos sem chat. Duas pessoas denunciando a mesma mensagem tiram ela do ar e calam quem escreveu por 15 minutos.
+- Para barrar outra palavra, ponha em `ADULTO`. Para liberar um engano, ponha em `LIVRES`.
+- Nenhum filtro pega tudo, e as denúncias não chegam a uma pessoa: a regra acima age sozinha.
+
+## Voz das salas (v57 do app)
+
+- Vai pela mesma porta TCP do jogo, então não precisa configurar nada no Railway. Nada é gravado.
+- **Só funciona em sala com senha.** Não existe filtro para o que se fala, então a voz fica entre quem tem a senha.
+- Duas pessoas denunciando a mesma calam ela por 15 minutos, no chat e na voz.
+- Gasta uns 8 KB por segundo de quem fala, vezes o número de pessoas ouvindo. Só enquanto alguém fala.
+
 ## Bom saber
 
 - Reiniciar o servidor apaga as salas. Uma sala vazia some depois de 30 minutos.
